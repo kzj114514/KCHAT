@@ -1,9 +1,24 @@
 <?php
-include 'config.php';
+// 错误报告 - 部署时可以看到具体的错误信息
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
+include_once 'config.php';
+include_once 'bottom_nav.php';
 
 // 检查用户是否登录
 if (!$is_logged_in) {
     header("Location: login.php");
+    exit();
+}
+
+// 处理语言切换
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_language'])) {
+    $new_lang = $_POST['language'];
+    // 更新 session 和 cookie
+    $_SESSION['lang'] = $new_lang;
+    setcookie('lang', $new_lang, time() + 365 * 24 * 60 * 60, '/');
+    header("Location: settings.php");
     exit();
 }
 
@@ -106,23 +121,28 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>设置 - CC聊天室</title>
+    <title>设置 - KCHAT</title>
+    <link rel="icon" type="image/png" href="1024x1024.png">
+    <link rel="stylesheet" href="styles.css">
+    <?php include 'notification_component.php'; ?>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        html, body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
             background-color: #f5f5f5;
             min-height: 100vh;
+            padding-bottom: 60px;
         }
         
         /* 头部 */
         .header {
-            background: #fff;
+            background: #444;
             padding: 15px 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
             position: sticky;
             top: 0;
             z-index: 100;
@@ -130,13 +150,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
         .header h1 {
             font-size: 18px;
             font-weight: 600;
-            color: #333;
+            color: white;
         }
         .back-btn {
             background: none;
             border: none;
             font-size: 16px;
-            color: #333;
+            color: white;
             cursor: pointer;
             padding: 5px;
         }
@@ -145,7 +165,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
         .settings-container {
             background: #fff;
             margin: 10px 0;
-            border-radius: 10px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             overflow: hidden;
         }
         
@@ -155,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
             align-items: center;
             justify-content: space-between;
             padding: 15px 20px;
-            border-bottom: 1px solid #f0f0f0;
+            border-bottom: 1px solid #e0e0e0;
         }
         .setting-item:last-child {
             border-bottom: none;
@@ -174,8 +195,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
             font-size: 20px;
         }
         .setting-item .text {
-            font-size: 16px;
-            color: #333;
+            font-size: 15px;
+            color: #444;
+            font-weight: 500;
         }
         .setting-item .right {
             display: flex;
@@ -184,11 +206,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
         }
         .setting-item .value {
             font-size: 14px;
-            color: #999;
+            color: #888;
         }
         .setting-item .arrow {
             font-size: 14px;
-            color: #ccc;
+            color: #888;
         }
         
         /* 头像设置 */
@@ -197,7 +219,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
             padding: 30px 20px;
             background: #fff;
             margin: 10px 0;
-            border-radius: 10px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
         }
         .avatar-preview {
             position: relative;
@@ -207,40 +230,41 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
         .avatar-img {
             width: 80px;
             height: 80px;
-            border-radius: 50%;
             object-fit: cover;
-            border: 2px solid #e0e0e0;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
         }
         .avatar-placeholder {
             width: 80px;
             height: 80px;
-            border-radius: 50%;
-            background: #e0e0e0;
+            background: #444;
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 32px;
-            color: #999;
+            color: white;
         }
         .change-avatar-btn {
-            background: #07C160;
-            color: white;
-            border: none;
+            background: white;
+            color: #444;
+            border: 1px solid #444;
+            border-radius: 4px;
             padding: 8px 20px;
-            border-radius: 20px;
             font-size: 14px;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: all 0.2s;
         }
         .change-avatar-btn:hover {
-            background: #05a850;
+            background: #444;
+            color: white;
         }
         
         /* 表单样式 */
         .form-section {
             background: #fff;
             margin: 10px 0;
-            border-radius: 10px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             padding: 20px;
         }
         .form-group {
@@ -256,12 +280,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
             width: 100%;
             padding: 10px 15px;
             border: 1px solid #e0e0e0;
-            border-radius: 8px;
-            font-size: 16px;
+            border-radius: 4px;
+            font-size: 15px;
+            transition: all 0.2s;
         }
         .form-group input:focus {
             outline: none;
-            border-color: #07C160;
+            border-color: #444;
         }
         .form-actions {
             display: flex;
@@ -271,61 +296,67 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
         .btn {
             flex: 1;
             padding: 10px;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
+            border: 1px solid #444;
+            border-radius: 4px;
+            background: white;
+            color: #444;
+            font-size: 15px;
             cursor: pointer;
-            transition: all 0.3s;
+            font-weight: 500;
+            transition: all 0.2s;
         }
         .btn-primary {
-            background: #07C160;
-            color: white;
+            background: white;
+            color: #444;
         }
         .btn-primary:hover {
-            background: #05a850;
+            background: #444;
+            color: white;
         }
         .btn-secondary {
-            background: #f0f0f0;
-            color: #333;
+            background: white;
+            color: #444;
         }
         .btn-secondary:hover {
-            background: #e0e0e0;
+            background: #444;
+            color: white;
         }
         
         /* 错误和成功消息 */
         .error {
-            background: #ffebee;
-            color: #c62828;
-            padding: 10px 15px;
-            border-radius: 8px;
+            background: #fafafa;
+            color: #444;
+            padding: 14px 15px;
             margin-bottom: 15px;
             font-size: 14px;
+            border-left: 3px solid #444;
         }
         .success {
-            background: #e8f5e8;
-            color: #2e7d32;
-            padding: 10px 15px;
-            border-radius: 8px;
+            background: #fafafa;
+            color: #444;
+            padding: 14px 15px;
             margin-bottom: 15px;
             font-size: 14px;
+            border-left: 3px solid #444;
         }
         
         /* 退出登录按钮 */
         .logout-btn {
             background: #fff;
-            border: none;
+            border: 1px solid #444;
+            border-radius: 4px;
             width: 100%;
             padding: 15px;
-            font-size: 16px;
-            color: #ff3b30;
+            font-size: 15px;
+            color: #444;
             cursor: pointer;
             margin-top: 20px;
-            border-radius: 10px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            transition: all 0.3s;
+            font-weight: 500;
+            transition: all 0.2s;
         }
         .logout-btn:hover {
-            background: #f9f9f9;
+            background: #444;
+            color: white;
         }
         
         /* 微信风格的分割线 */
@@ -333,38 +364,96 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
             height: 10px;
             background: #f5f5f5;
         }
+
+        /* 手机端优化 */
+        @media (max-width: 768px) {
+            .setting-item {
+                padding: 18px 20px;
+            }
+            .setting-item .left {
+                gap: 20px;
+            }
+            .setting-item .icon {
+                width: 32px;
+                height: 32px;
+                font-size: 24px;
+            }
+            .setting-item .text {
+                font-size: 17px;
+            }
+            .avatar-img, .avatar-placeholder {
+                width: 90px;
+                height: 90px;
+            }
+            .change-avatar-btn {
+                padding: 10px 24px;
+                font-size: 15px;
+            }
+            .form-section {
+                padding: 25px;
+            }
+            .form-group {
+                margin-bottom: 25px;
+            }
+            .form-group label {
+                font-size: 15px;
+                margin-bottom: 12px;
+            }
+            .form-group input {
+                padding: 14px 18px;
+                font-size: 17px;
+            }
+            .btn {
+                padding: 14px;
+                font-size: 17px;
+            }
+            .logout-btn {
+                padding: 18px;
+                font-size: 17px;
+                margin-top: 25px;
+            }
+            .header {
+                padding: 18px 20px;
+            }
+            .header h1 {
+                font-size: 20px;
+            }
+            .back-btn {
+                font-size: 20px;
+                padding: 8px;
+            }
+        }
     </style>
 </head>
 <body>
-    <!-- 头部 -->
-    <div class="header">
-        <button class="back-btn" onclick="location.href='chat.php'">←</button>
-        <h1>设置</h1>
-        <div style="width: 20px;"></div> <!-- 占位 -->
-    </div>
+    <!-- 页面头部 -->
+    <header class="page-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <a href="index.php" style="color: white; text-decoration: none; font-size: 20px;">←</a>
+            <h1 style="font-size: 18px; margin: 0;">设置</h1>
+        </div>
+        <div class="header-actions"></div>
+    </header>
     
     <!-- 头像设置 -->
     <div class="avatar-section">
-        <div class="avatar-preview">
+        <div class="avatar-preview" id="avatarPreview">
             <?php if (isset($_SESSION['avatar']) && $_SESSION['avatar']): ?>
                 <img src="<?php echo $_SESSION['avatar']; ?>" alt="头像" class="avatar-img">
             <?php else: ?>
-                <div class="avatar-placeholder">👤</div>
+                <div class="avatar-placeholder" style="display:flex;align-items:center;justify-content:center;font-size:40px;color:white;">U</div>
             <?php endif; ?>
         </div>
-        <form method="POST" enctype="multipart/form-data">
+        <form method="POST" enctype="multipart/form-data" id="avatarForm">
             <input type="file" id="avatarInput" name="avatar" accept="image/*" style="display: none;">
             <button type="button" class="change-avatar-btn" onclick="document.getElementById('avatarInput').click()">更换头像</button>
-            <?php if (isset($_FILES['avatar']) || isset($avatar_error) || isset($avatar_success)): ?>
-                <div style="margin-top: 15px;">
-                    <?php if ($avatar_error): ?>
-                        <div class="error"><?php echo $avatar_error; ?></div>
-                    <?php elseif ($avatar_success): ?>
-                        <div class="success"><?php echo $avatar_success; ?></div>
-                    <?php endif; ?>
-                    <button type="submit" name="change_avatar" class="btn btn-primary" style="width: 100%; margin-top: 10px;">确认更换</button>
-                </div>
-            <?php endif; ?>
+            <div style="margin-top: 15px;" id="avatarButtons" style="display: none;">
+                <?php if ($avatar_error): ?>
+                    <div class="error"><?php echo $avatar_error; ?></div>
+                <?php elseif ($avatar_success): ?>
+                    <div class="success"><?php echo $avatar_success; ?></div>
+                <?php endif; ?>
+            </div>
         </form>
     </div>
     
@@ -374,7 +463,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
     <div class="settings-container">
         <div class="setting-item">
             <div class="left">
-                <div class="icon">👤</div>
+                <div class="icon"></div>
                 <div class="text">用户名</div>
             </div>
             <div class="right">
@@ -385,11 +474,42 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
         
         <div class="setting-item">
             <div class="left">
-                <div class="icon">📝</div>
+                <div class="icon"></div>
                 <div class="text">显示名称</div>
             </div>
             <div class="right">
                 <div class="value"><?php echo htmlspecialchars($_SESSION['display_name']); ?></div>
+                <div class="arrow">›</div>
+            </div>
+        </div>
+        
+        <!-- 语言选择 -->
+        <div class="setting-item">
+            <div class="left">
+                <div class="icon"></div>
+                <div class="text"><?php echo t('language', '语言'); ?></div>
+            </div>
+            <div class="right">
+                <div class="value">
+                    <form method="POST" style="margin: 0; padding: 0; display: inline;">
+                        <select name="language" id="languageSelect" style="
+                            border: none;
+                            background: transparent;
+                            color: #888;
+                            font-size: 14px;
+                            cursor: pointer;
+                            outline: none;
+                        " onchange="this.form.submit()">
+                            <?php foreach (get_available_languages() as $lang_code => $lang): ?>
+                                <option value="<?php echo $lang_code; ?>" 
+                                    <?php echo get_current_language() === $lang_code ? 'selected' : ''; ?>>
+                                    <?php echo $lang['name']; ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="hidden" name="change_language" value="1">
+                    </form>
+                </div>
                 <div class="arrow">›</div>
             </div>
         </div>
@@ -453,18 +573,29 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['change_avatar'])) {
     <button class="logout-btn" onclick="if(confirm('确定要退出登录吗？')) location.href='logout.php'">退出登录</button>
     
     <script>
-        // 头像选择预览
+        // 头像选择预览和自动提交
         document.getElementById('avatarInput').addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (file) {
                 const reader = new FileReader();
                 reader.onload = function(e) {
-                    const avatarPreview = document.querySelector('.avatar-preview');
+                    const avatarPreview = document.getElementById('avatarPreview');
                     avatarPreview.innerHTML = `<img src="${e.target.result}" alt="头像" class="avatar-img">`;
                 };
                 reader.readAsDataURL(file);
+                
+                // 创建隐藏的提交按钮，添加到表单中并提交
+                const form = document.getElementById('avatarForm');
+                const submitBtn = document.createElement('button');
+                submitBtn.type = 'submit';
+                submitBtn.name = 'change_avatar';
+                submitBtn.style.display = 'none';
+                form.appendChild(submitBtn);
+                submitBtn.click();
             }
         });
     </script>
+    
+    <?php echo get_bottom_nav('me'); ?>
 </body>
 </html>

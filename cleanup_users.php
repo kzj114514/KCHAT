@@ -1,5 +1,6 @@
 <?php
 include 'config.php';
+include 'bottom_nav.php';
 
 // 检查管理员权限
 if (!isset($_SESSION['user_id']) || !$_SESSION['is_admin']) {
@@ -94,33 +95,39 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>批量用户清理 - 管理员工具</title>
+    <link rel="stylesheet" href="styles.css">
+    <?php include 'notification_component.php'; ?>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { 
-            font-family: Arial, sans-serif; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
             background: #f5f5f5;
-            padding: 20px;
+            padding: 0;
+            padding-bottom: 80px;
             line-height: 1.4;
         }
         .container {
             max-width: 1400px;
             margin: 0 auto;
             background: white;
-            border-radius: 5px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             overflow: hidden;
         }
         .header {
-            background: #2c3e50;
+            background: #444;
             color: white;
             padding: 20px;
         }
         .header h1 {
             margin: 0;
             font-size: 24px;
+            font-weight: 600;
         }
         .nav {
-            background: #34495e;
+            background: #666;
             padding: 10px 20px;
         }
         .nav a {
@@ -128,10 +135,10 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
             text-decoration: none;
             margin-right: 20px;
             padding: 5px 10px;
-            border-radius: 3px;
+            transition: all 0.2s;
         }
         .nav a:hover {
-            background: #3498db;
+            background: #444;
         }
         .content {
             padding: 20px;
@@ -143,24 +150,25 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
             margin-bottom: 20px;
         }
         .stat-card {
-            background: #f8f9fa;
+            background: #fafafa;
             padding: 15px;
-            border-radius: 5px;
-            border-left: 4px solid #3498db;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
         }
         .stat-number {
             font-size: 24px;
-            font-weight: bold;
-            color: #2c3e50;
+            font-weight: 600;
+            color: #444;
         }
         .stat-label {
-            color: #666;
+            color: #888;
             font-size: 14px;
         }
         .actions {
-            background: #f8f9fa;
+            background: #fafafa;
             padding: 20px;
-            border-radius: 5px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             margin-bottom: 20px;
         }
         .action-group {
@@ -168,52 +176,31 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
         }
         .action-group h3 {
             margin-bottom: 10px;
-            color: #2c3e50;
+            color: #444;
+            font-weight: 600;
         }
         .btn {
             padding: 8px 16px;
-            border: none;
+            border: 1px solid #444;
             border-radius: 4px;
+            background: white;
+            color: #444;
             cursor: pointer;
             margin-right: 10px;
             margin-bottom: 10px;
             font-size: 14px;
+            transition: all 0.2s;
         }
-        .btn-danger {
-            background: #e74c3c;
+        .btn:hover {
+            background: #444;
             color: white;
-        }
-        .btn-danger:hover {
-            background: #c0392b;
-        }
-        .btn-warning {
-            background: #f39c12;
-            color: white;
-        }
-        .btn-warning:hover {
-            background: #e67e22;
-        }
-        .btn-primary {
-            background: #3498db;
-            color: white;
-        }
-        .btn-primary:hover {
-            background: #2980b9;
         }
         .message {
-            padding: 10px 15px;
+            padding: 14px;
             margin-bottom: 15px;
-            border-radius: 4px;
-        }
-        .success {
-            background: #d4edda;
-            border: 1px solid #c3e6cb;
-            color: #155724;
-        }
-        .error {
-            background: #f8d7da;
-            border: 1px solid #f5c6cb;
-            color: #721c24;
+            background: #fafafa;
+            color: #444;
+            border-left: 3px solid #444;
         }
         table {
             width: 100%;
@@ -224,15 +211,15 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
         th, td {
             padding: 10px;
             text-align: left;
-            border-bottom: 1px solid #ddd;
+            border-bottom: 1px solid #e0e0e0;
         }
         th {
-            background: #f8f9fa;
-            font-weight: bold;
-            color: #2c3e50;
+            background: #fafafa;
+            font-weight: 600;
+            color: #444;
         }
         tr:hover {
-            background: #f8f9fa;
+            background: #fafafa;
         }
         .checkbox-cell {
             width: 30px;
@@ -241,23 +228,19 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
         .user-avatar {
             width: 30px;
             height: 30px;
-            border-radius: 50%;
             object-fit: cover;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
         }
         .badge {
             display: inline-block;
             padding: 2px 6px;
-            border-radius: 3px;
             font-size: 11px;
-            font-weight: bold;
-        }
-        .badge-admin {
-            background: #3498db;
-            color: white;
-        }
-        .badge-banned {
-            background: #e74c3c;
-            color: white;
+            font-weight: 500;
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            color: #666;
         }
         .pagination {
             display: flex;
@@ -268,26 +251,28 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
         }
         .pagination a, .pagination span {
             padding: 8px 12px;
-            border: 1px solid #ddd;
+            border: 1px solid #e0e0e0;
             border-radius: 4px;
             text-decoration: none;
-            color: #3498db;
+            color: #444;
+            transition: all 0.2s;
         }
         .pagination a:hover {
-            background: #3498db;
+            background: #444;
             color: white;
+            border-color: #444;
         }
         .pagination .current {
-            background: #3498db;
+            background: #444;
             color: white;
-            border-color: #3498db;
+            border-color: #444;
         }
         .batch-actions {
-            background: #fff3cd;
+            background: #fafafa;
             padding: 15px;
-            border-radius: 5px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             margin-bottom: 15px;
-            border: 1px solid #ffeaa7;
         }
         .form-inline {
             display: inline-block;
@@ -295,7 +280,7 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
         }
         select, input[type="number"] {
             padding: 6px 10px;
-            border: 1px solid #ddd;
+            border: 1px solid #e0e0e0;
             border-radius: 4px;
             margin-right: 10px;
         }
@@ -305,22 +290,23 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
     </style>
 </head>
 <body>
+    <!-- 页面头部 -->
+    <header class="page-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <a href="admin.php" style="color: white; text-decoration: none; font-size: 20px;">←</a>
+            <h1 style="font-size: 18px; margin: 0;">批量用户清理工具</h1>
+        </div>
+        <div class="header-actions"></div>
+    </header>
+    
     <div class="container">
-        <div class="header">
-            <h1>批量用户清理工具</h1>
-        </div>
-        
-        <div class="nav">
-            <a href="admin.php">返回管理员后台</a>
-            <a href="chat.php">返回聊天室</a>
-        </div>
         
         <div class="content">
             <?php if (isset($message)): ?>
-                <div class="message success"><?php echo $message; ?></div>
+                <div class="message"><?php echo $message; ?></div>
             <?php endif; ?>
             <?php if (isset($error)): ?>
-                <div class="message error"><?php echo $error; ?></div>
+                <div class="message"><?php echo $error; ?></div>
             <?php endif; ?>
             
             <!-- 统计信息 -->
@@ -362,15 +348,15 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
                             <option value="168">7天</option>
                         </select>
                         内注册的非管理员用户
-                        <button type="submit" class="btn btn-warning">执行清理</button>
+                        <button type="submit" class="btn">执行清理</button>
                     </form>
                 </div>
                 
                 <div class="action-group">
                     <h3>危险操作</h3>
-                    <form method="POST" class="form-inline" onsubmit="return confirm('⚠️ 确定要删除所有非管理员用户吗？此操作不可撤销！')">
+                    <form method="POST" class="form-inline" onsubmit="return confirm('确定要删除所有非管理员用户吗？此操作不可撤销！')">
                         <input type="hidden" name="action" value="delete_all_non_admin">
-                        <button type="submit" class="btn btn-danger">删除所有非管理员用户</button>
+                        <button type="submit" class="btn">删除所有非管理员用户</button>
                     </form>
                 </div>
             </div>
@@ -379,10 +365,10 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
             <div class="batch-actions">
                 <form method="POST" id="batchForm">
                     <input type="hidden" name="action" value="batch_delete">
-                    <button type="button" class="btn btn-primary" onclick="selectAll()">全选</button>
-                    <button type="button" class="btn btn-primary" onclick="selectAllNonAdmin()">全选非管理员</button>
-                    <button type="button" class="btn btn-primary" onclick="deselectAll()">取消全选</button>
-                    <button type="submit" class="btn btn-danger" onclick="return confirmBatchDelete()">删除选中用户</button>
+                    <button type="button" class="btn" onclick="selectAll()">全选</button>
+                    <button type="button" class="btn" onclick="selectAllNonAdmin()">全选非管理员</button>
+                    <button type="button" class="btn" onclick="deselectAll()">取消全选</button>
+                    <button type="submit" class="btn" onclick="return confirmBatchDelete()">删除选中用户</button>
                     <span id="selectedCount" style="margin-left: 15px; color: #666;">已选择 0 个用户</span>
                 </form>
             </div>
@@ -418,8 +404,8 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
                                     <?php if ($user['avatar']): ?>
                                         <img src="<?php echo $user['avatar']; ?>" alt="头像" class="user-avatar">
                                     <?php else: ?>
-                                        <div class="user-avatar" style="background: #ddd; display: flex; align-items: center; justify-content: center; color: #666; font-size: 12px;">
-                                            ?
+                                        <div class="user-avatar" style="background: #e0e0e0; display: flex; align-items: center; justify-content: center; color: #666; font-size: 12px;">
+                                            U
                                         </div>
                                     <?php endif; ?>
                                     <?php echo htmlspecialchars($user['username']); ?>
@@ -428,10 +414,10 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
                             <td><?php echo htmlspecialchars($user['display_name'] ?: $user['username']); ?></td>
                             <td>
                                 <?php if ($user['is_admin']): ?>
-                                    <span class="badge badge-admin">管理员</span>
+                                    <span class="badge">管理员</span>
                                 <?php endif; ?>
                                 <?php if ($user['is_banned']): ?>
-                                    <span class="badge badge-banned">已封禁</span>
+                                    <span class="badge">已封禁</span>
                                 <?php endif; ?>
                             </td>
                             <td><?php echo $user['created_at']; ?></td>
@@ -549,5 +535,7 @@ $recent_24h = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE created_at > DA
             updateSelectedCount();
         });
     </script>
+    
+    <?php echo get_bottom_nav('me'); ?>
 </body>
 </html>

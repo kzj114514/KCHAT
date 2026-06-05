@@ -1,5 +1,6 @@
 <?php
-include 'config.php';
+include_once 'config.php';
+include_once 'bottom_nav.php';
 
 // 检查是否登录且是管理员
 if (!isset($_SESSION['user_id']) || !$_SESSION['is_admin']) {
@@ -210,31 +211,36 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>管理员后台 - 高级聊天室</title>
+    <title>管理员后台 - KCHAT</title>
+    <link rel="icon" type="image/png" href="1024x1024.png">
+    <link rel="stylesheet" href="styles.css">
+    <?php include 'notification_component.php'; ?>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { 
-            font-family: 'Arial', sans-serif; 
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background: #f5f5f5;
             min-height: 100vh;
-            padding: 20px;
+            padding-bottom: 80px;
         }
         .admin-container {
             max-width: 1200px;
             margin: 0 auto;
             background: white;
-            border-radius: 15px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             overflow: hidden;
         }
         .admin-header {
-            background: #2c3e50;
+            background: #444;
             color: white;
             padding: 20px;
             text-align: center;
         }
         .admin-nav {
-            background: #34495e;
+            background: #666;
             padding: 15px;
         }
         .admin-nav ul {
@@ -250,13 +256,14 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
             color: white;
             text-decoration: none;
             padding: 10px 15px;
-            border-radius: 5px;
-            transition: background 0.3s;
+            border: 1px solid transparent;
+            transition: all 0.2s;
             font-size: 14px;
             white-space: nowrap;
         }
         .admin-nav a:hover, .admin-nav a.active {
-            background: #3498db;
+            background: #444;
+            border-color: #444;
         }
         .admin-content {
             padding: 20px;
@@ -271,15 +278,17 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
         }
         h2 { 
             margin-bottom: 20px; 
-            color: #2c3e50;
-            border-bottom: 2px solid #3498db;
+            color: #444;
+            border-bottom: 1px solid #e0e0e0;
             padding-bottom: 10px;
             font-size: 1.5rem;
+            font-weight: 600;
         }
         h3 {
             margin: 20px 0 15px;
-            color: #34495e;
+            color: #444;
             font-size: 1.2rem;
+            font-weight: 600;
         }
         table {
             width: 100%;
@@ -290,15 +299,16 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
         th, td {
             padding: 10px 12px;
             text-align: left;
-            border-bottom: 1px solid #ddd;
+            border-bottom: 1px solid #e0e0e0;
             word-break: break-word;
         }
         th {
-            background: #f8f9fa;
-            font-weight: bold;
+            background: #fafafa;
+            font-weight: 600;
+            color: #444;
         }
         tr:hover {
-            background: #f5f5f5;
+            background: #fafafa;
         }
         .form-group { 
             margin-bottom: 15px; 
@@ -306,8 +316,8 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
         label { 
             display: block; 
             margin-bottom: 6px; 
-            color: #555;
-            font-weight: bold;
+            color: #666;
+            font-weight: 500;
             font-size: 14px;
         }
         input[type="text"], 
@@ -317,10 +327,10 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
         select { 
             width: 100%; 
             padding: 10px 12px;
-            border: 2px solid #e1e1e1;
-            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             font-size: 14px;
-            transition: all 0.3s ease;
+            transition: all 0.2s;
         }
         textarea {
             min-height: 120px;
@@ -329,99 +339,116 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
         input[type="text"]:focus, 
         textarea:focus,
         select:focus {
-            border-color: #3498db;
-            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+            border-color: #444;
             outline: none;
         }
         button { 
-            background: #3498db;
-            color: white; 
+            background: white;
+            color: #444; 
             padding: 10px 18px;
-            border: none; 
-            border-radius: 6px;
+            border: 1px solid #444;
+            border-radius: 4px;
             cursor: pointer; 
             font-size: 14px;
-            font-weight: bold;
-            transition: all 0.3s ease;
+            font-weight: 500;
+            transition: all 0.2s;
             margin-right: 8px;
             margin-bottom: 8px;
         }
         button:hover {
-            background: #2980b9;
-            transform: translateY(-2px);
+            background: #444;
+            color: white;
         }
         .btn-danger {
-            background: #e74c3c;
+            background: white;
+            color: #444;
+            border-color: #444;
         }
         .btn-danger:hover {
-            background: #c0392b;
+            background: #444;
+            color: white;
         }
         .btn-success {
-            background: #27ae60;
+            background: white;
+            color: #444;
+            border-color: #444;
         }
         .btn-success:hover {
-            background: #219a52;
+            background: #444;
+            color: white;
         }
         .btn-warning {
-            background: #f39c12;
+            background: white;
+            color: #444;
+            border-color: #444;
         }
         .btn-warning:hover {
-            background: #e67e22;
+            background: #444;
+            color: white;
         }
         .message { 
-            padding: 12px;
+            padding: 14px;
             margin-bottom: 15px;
-            border-radius: 6px;
-            border-left: 4px solid;
+            border-left: 3px solid #444;
             font-size: 14px;
+            background: #fafafa;
+            color: #444;
         }
         .success {
-            background: #d4edda;
-            border-color: #28a745;
-            color: #155724;
+            background: #fafafa;
+            border-color: #444;
+            color: #444;
         }
         .error {
-            background: #f8d7da;
-            border-color: #dc3545;
-            color: #721c24;
+            background: #fafafa;
+            border-color: #444;
+            color: #444;
         }
         .user-avatar {
             width: 35px;
             height: 35px;
-            border-radius: 50%;
             object-fit: cover;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
         }
         .message-avatar {
             width: 25px;
             height: 25px;
-            border-radius: 50%;
             object-fit: cover;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
         }
         .badge {
             display: inline-block;
             padding: 3px 6px;
-            border-radius: 10px;
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 500;
             margin-left: 3px;
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            color: #666;
         }
         .badge-admin {
-            background: #3498db;
-            color: white;
+            background: #f5f5f5;
+            color: #666;
+            border-color: #e0e0e0;
         }
         .badge-banned {
-            background: #e74c3c;
-            color: white;
+            background: #f5f5f5;
+            color: #666;
+            border-color: #e0e0e0;
         }
         .badge-message {
-            background: #9b59b6;
-            color: white;
+            background: #f5f5f5;
+            color: #666;
+            border-color: #e0e0e0;
         }
         .background-preview {
             width: 150px;
             height: 90px;
-            border: 2px solid #ddd;
-            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             margin-top: 8px;
             background-size: cover;
             background-position: center;
@@ -431,8 +458,7 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
             top: -10px;
             width: 10px;
             height: 10px;
-            background-color: #ffb6c1;
-            border-radius: 50%;
+            background-color: #ccc;
             pointer-events: none;
             animation: fall linear forwards;
             z-index: 1000;
@@ -443,14 +469,6 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
                 opacity: 0;
             }
         }
-        .btn-shake:hover {
-            animation: shake 0.5s;
-        }
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-3px); }
-            75% { transform: translateX(3px); }
-        }
         .stats-cards {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -460,18 +478,18 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
         .stat-card {
             background: white;
             padding: 15px;
-            border-radius: 8px;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
             text-align: center;
         }
         .stat-number {
             font-size: 1.5em;
-            font-weight: bold;
-            color: #3498db;
+            font-weight: 600;
+            color: #444;
             margin-bottom: 8px;
         }
         .stat-label {
-            color: #666;
+            color: #888;
             font-size: 0.8em;
         }
         .pagination {
@@ -484,20 +502,22 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
         }
         .pagination a, .pagination span {
             padding: 8px 12px;
-            border: 1px solid #ddd;
+            border: 1px solid #e0e0e0;
             border-radius: 4px;
             text-decoration: none;
-            color: #3498db;
+            color: #444;
             font-size: 14px;
+            transition: all 0.2s;
         }
         .pagination a:hover {
-            background: #3498db;
+            background: #444;
             color: white;
+            border-color: #444;
         }
         .pagination .current {
-            background: #3498db;
+            background: #444;
             color: white;
-            border-color: #3498db;
+            border-color: #444;
         }
         .mobile-optimized {
             overflow-x: auto;
@@ -549,12 +569,16 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
     </style>
 </head>
 <body>
-    <div class="admin-container">
-        <div class="admin-header">
-            <h1>管理员后台</h1>
-            <p>高级聊天室管理系统</p>
+    <!-- 页面头部 -->
+    <header class="page-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <a href="index.php" style="color: white; text-decoration: none; font-size: 20px;">←</a>
+            <h1 style="font-size: 18px; margin: 0;">管理员后台</h1>
         </div>
-        
+        <div class="header-actions"></div>
+    </header>
+
+    <div class="admin-container">
         <div class="admin-nav">
             <ul>
                 <li><a href="#dashboard" class="nav-link active">仪表盘</a></li>
@@ -562,7 +586,6 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
                 <li><a href="#messages" class="nav-link">消息管理</a></li>
                 <li><a href="#announcements" class="nav-link">公告管理</a></li>
                 <li><a href="#settings" class="nav-link">系统设置</a></li>
-                <li><a href="chat.php">返回聊天室</a></li>
                 <li><a href="cleanup_users.php">删除用户</a></li>
             </ul>
         </div>
@@ -784,8 +807,8 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
                                         <?php if ($msg['avatar']): ?>
                                             <img src="<?php echo $msg['avatar']; ?>" alt="头像" class="message-avatar">
                                         <?php else: ?>
-                                            <div class="message-avatar" style="background: #ddd; display: flex; align-items: center; justify-content: center; color: #666; font-size: 10px;">
-                                                👤
+                                            <div class="message-avatar" style="background: #e0e0e0; display: flex; align-items: center; justify-content: center; color: #666; font-size: 10px;">
+                                                U
                                             </div>
                                         <?php endif; ?>
                                         <span class="<?php echo $msg['is_admin'] ? 'badge badge-admin' : ''; ?>">
@@ -1049,5 +1072,7 @@ $admin_users_count = $pdo->query("SELECT COUNT(*) FROM chat_users WHERE is_admin
             });
         }, 5000);
     </script>
+    
+    <?php echo get_bottom_nav('me'); ?>
 </body>
 </html>

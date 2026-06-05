@@ -1,5 +1,5 @@
 <?php
-include 'config.php';
+include_once 'config.php';
 
 // 如果已经登录，直接跳转到聊天室
 if (isset($_SESSION['user_id'])) {
@@ -7,8 +7,7 @@ if (isset($_SESSION['user_id'])) {
     exit();
 }
 
-// 🔒 注册保护系统
-session_start();
+// 注册保护系统
 
 // 获取客户端IP
 $ip = $_SERVER['REMOTE_ADDR'];
@@ -86,7 +85,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $password = $_POST['password'];
     $confirm_password = $_POST['confirm_password'];
     $captcha_input = isset($_POST['captcha']) ? trim($_POST['captcha']) : '';
-    $remember_me = isset($_POST['remember_me']);
     
     // 验证码检查 - 不区分大小写
     if (empty($captcha_input) || !isset($_SESSION['captcha']) || strtoupper($captcha_input) !== strtoupper($_SESSION['captcha'])) {
@@ -132,17 +130,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     // 注册成功，重置尝试次数
                     $_SESSION['register_attempts'] = 0;
                     
-                    // 记住我功能
-                    if ($remember_me) {
-                        $token = bin2hex(random_bytes(32));
-                        $expires = date('Y-m-d H:i:s', time() + 30 * 24 * 60 * 60);
-                        
-                        $stmt = $pdo->prepare("INSERT INTO user_tokens (user_id, token, expires) VALUES (?, ?, ?)");
-                        $stmt->execute([$user_id, $token, $expires]);
-                        
-                        setcookie('remember_token', $token, time() + 30 * 24 * 60 * 60, '/');
-                    }
-                    
                     header("Location: chat.php");
                     exit();
                 }
@@ -162,12 +149,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>注册 - 高级聊天室</title>
+    <title>注册 - KCHAT聊天室</title>
+    <link rel="icon" type="image/png" href="1024x1024.png">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { 
-            font-family: 'Arial', sans-serif; 
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background: #f5f5f5;
             min-height: 100vh;
             display: flex;
             align-items: center;
@@ -176,159 +166,135 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
         .register-container {
             background: white;
-            padding: 40px;
-            border-radius: 15px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            padding: 50px 40px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
             width: 100%;
             max-width: 450px;
-            position: relative;
-            overflow: hidden;
-        }
-        .register-container::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
-            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
-            transform: rotate(45deg);
-            animation: shine 3s infinite;
-        }
-        @keyframes shine {
-            0% { transform: rotate(45deg) translateX(-100%); }
-            100% { transform: rotate(45deg) translateX(100%); }
         }
         h2 { 
             text-align: center; 
-            margin-bottom: 30px; 
-            color: #333;
+            margin-bottom: 40px; 
+            color: #444;
             font-size: 28px;
+            font-weight: 600;
+            letter-spacing: 1px;
         }
         .form-group { 
-            margin-bottom: 20px; 
-            position: relative;
+            margin-bottom: 24px; 
         }
         label { 
             display: block; 
-            margin-bottom: 8px; 
-            color: #555;
-            font-weight: bold;
+            margin-bottom: 10px; 
+            color: #666;
+            font-size: 14px;
+            font-weight: 500;
         }
         input[type="text"], 
         input[type="password"] { 
             width: 100%; 
-            padding: 12px 15px;
-            border: 2px solid #e1e1e1;
-            border-radius: 8px;
-            font-size: 16px;
-            transition: all 0.3s ease;
+            padding: 14px 16px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 15px;
+            transition: all 0.2s;
         }
         input[type="text"]:focus, 
         input[type="password"]:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            border-color: #444;
             outline: none;
+        }
+        input[type="text"]::placeholder,
+        input[type="password"]::placeholder {
+            color: #aaa;
+        }
+        .form-group small {
+            display: block;
+            margin-top: 8px;
+            color: #888;
+            font-size: 13px;
         }
         .captcha-group {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
         }
         .captcha-group input {
             flex: 1;
         }
         .captcha-img {
-            height: 45px;
-            border-radius: 6px;
+            height: 48px;
             cursor: pointer;
-            border: 1px solid #e1e1e1;
+            border: 1px solid #e0e0e0;
+            background: #fafafa;
         }
         .checkbox-group {
             display: flex;
             align-items: center;
-            margin-bottom: 20px;
+            margin-bottom: 30px;
         }
         .checkbox-group input {
             margin-right: 10px;
         }
         button { 
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white; 
+            background: white;
+            color: #444; 
             padding: 14px 20px;
-            border: none; 
-            border-radius: 8px;
+            border: 1px solid #444;
             cursor: pointer; 
             width: 100%;
-            font-size: 16px;
-            font-weight: bold;
-            transition: all 0.3s ease;
-            position: relative;
-            overflow: hidden;
+            font-size: 15px;
+            font-weight: 500;
+            transition: all 0.2s;
         }
         button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-        button:active {
-            transform: translateY(0);
+            background: #444;
+            color: white;
         }
         .error { 
-            color: #e74c3c; 
-            margin-bottom: 20px; 
-            padding: 12px;
-            background: #ffeaea;
-            border-radius: 8px;
-            border-left: 4px solid #e74c3c;
+            color: #444; 
+            margin-bottom: 24px; 
+            padding: 14px;
+            background: #fafafa;
+            border-left: 3px solid #444;
+            font-size: 14px;
         }
         .login-link { 
-            margin-top: 20px; 
+            margin-top: 30px; 
             text-align: center; 
-            color: #666;
+            color: #888;
+            font-size: 14px;
         }
         .login-link a {
-            color: #667eea;
+            color: #444;
             text-decoration: none;
-            font-weight: bold;
+            font-weight: 500;
+            transition: all 0.2s;
         }
         .login-link a:hover {
             text-decoration: underline;
         }
-
-        .btn-shake {
-            transition: all 0.3s;
-        }
-        .btn-shake:hover {
-            animation: shake 0.5s;
-        }
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-5px); }
-            75% { transform: translateX(5px); }
-        }
         .security-notice {
-            background: #e8f4fd;
-            border: 1px solid #b8daff;
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 20px;
+            background: #fafafa;
+            border: 1px solid #e0e0e0;
+            padding: 16px;
+            margin-bottom: 30px;
             font-size: 14px;
-            color: #004085;
+            color: #666;
         }
         .security-notice h4 {
-            margin: 0 0 8px 0;
-            color: #004085;
+            margin: 0 0 10px 0;
+            color: #444;
+            font-size: 15px;
+            font-weight: 600;
         }
     </style>
 </head>
 <body>
     <div class="register-container">
-        <h2>注册账号</h2>
+        <h2><?php echo t('register', '注册账号'); ?></h2>
         
-        <div class="security-notice">
-            <h4>🔒 安全提示</h4>
-            <p>为防止恶意注册，我们启用了验证码和频率限制。每个IP地址每小时最多注册5个账号。</p>
-        </div>
+
         
         <?php if (isset($error)): ?>
             <div class="error"><?php echo $error; ?></div>
@@ -359,16 +325,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 </div>
             </div>
             
-            <div class="checkbox-group">
-                <input type="checkbox" name="remember_me" id="remember_me">
-                <label for="remember_me">记住我（30天内自动登录）</label>
-            </div>
+
             
-            <button type="submit" class="btn-shake">注册</button>
+            <button type="submit" class="btn-shake"><?php echo t('register', '注册'); ?></button>
         </form>
         
         <div class="login-link">
-            <a href="login.php">已有账号？点击登录</a>
+            <a href="login.php">已有账号？点击<?php echo t('login', '登录'); ?></a>
         </div>
     </div>
 
