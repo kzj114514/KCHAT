@@ -25,12 +25,12 @@ $stmt = $pdo->prepare("SELECT id FROM friend_relations WHERE (user_id1 = ? AND u
 $stmt->execute([$user_id, $target_user_id, $target_user_id, $user_id]);
 $is_friend = $stmt->fetch() !== false;
 
-// 获取用户可以邀请的群聊（自己是群主或管理员的群）
+// 获取用户可以邀请的群聊（自己是群主或管理员的群，排除已解散的）
 $stmt = $pdo->prepare("
     SELECT g.id, g.name, g.avatar 
     FROM chat_groups g 
     JOIN group_members gm ON g.id = gm.group_id 
-    WHERE gm.user_id = ? AND gm.role IN ('owner', 'admin')
+    WHERE gm.user_id = ? AND gm.role IN ('owner', 'admin') AND g.is_disbanded = FALSE
     ORDER BY g.created_at DESC
 ");
 $stmt->execute([$user_id]);
@@ -39,38 +39,69 @@ $my_groups = $stmt->fetchAll();
 // 处理邀请加入群聊
 $invite_success = '';
 $invite_error = '';
+$invited_group = null;
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['invite_to_group'])) {
     $group_id = (int)$_POST['group_id'];
     
-    // 检查用户是否有邀请权限
-    $check_stmt = $pdo->prepare("
-        SELECT gm.id FROM group_members gm 
-        WHERE gm.group_id = ? AND gm.user_id = ? AND gm.role IN ('owner', 'admin')
-    ");
-    $check_stmt->execute([$group_id, $user_id]);
-    $has_permission = $check_stmt->fetch() !== false;
-    
-    if ($has_permission) {
-        // 检查目标用户是否已在群中
-        $check_member_stmt = $pdo->prepare("
-            SELECT id FROM group_members WHERE group_id = ? AND user_id = ?
-        ");
-        $check_member_stmt->execute([$group_id, $target_user_id]);
-        $is_in_group = $check_member_stmt->fetch() !== false;
+    try {
+        // 获取群信息（检查是否已解散）
+        $group_stmt = $pdo->prepare("SELECT id, name, avatar, is_disbanded FROM chat_groups WHERE id = ?");
+        $group_stmt->execute([$group_id]);
+        $invited_group = $group_stmt->fetch();
         
-        if (!$is_in_group) {
-            // 添加成员到群
-            $add_stmt = $pdo->prepare("
-                INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, 'member')
-            ");
-            $add_stmt->execute([$group_id, $target_user_id]);
-            $invite_success = "已成功邀请加入群聊！";
+        if (!$invited_group) {
+            $invite_error = "群聊不存在";
+        } elseif ($invited_group['is_disbanded']) {
+            $invite_error = "该群聊已解散";
         } else {
-            $invite_error = "用户已在该群中";
+            // 检查用户是否有邀请权限
+            $check_stmt = $pdo->prepare("
+                SELECT gm.id FROM group_members gm 
+                WHERE gm.group_id = ? AND gm.user_id = ? AND gm.role IN ('owner', 'admin')
+            ");
+            $check_stmt->execute([$group_id, $user_id]);
+            $has_permission = $check_stmt->fetch() !== false;
+            
+            if ($has_permission) {
+                // 检查目标用户是否已在群中
+                $check_member_stmt = $pdo->prepare("
+                    SELECT id FROM group_members WHERE group_id = ? AND user_id = ?
+                ");
+                $check_member_stmt->execute([$group_id, $target_user_id]);
+                $is_in_group = $check_member_stmt->fetch() !== false;
+                
+                if (!$is_in_group) {
+                    // 添加成员到群
+                    $add_stmt = $pdo->prepare("
+                        INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, 'member')
+                    ");
+                    $add_stmt->execute([$group_id, $target_user_id]);
+                    
+                    // 发送普通文本消息
+                    $invite_text = "我邀请你加入群聊：" . $invited_group['name'] . "\n点击这里进入：group_chat.php?group_id=" . $group_id;
+                    $add_msg_stmt = $pdo->prepare("
+                        INSERT INTO private_messages (from_user_id, to_user_id, message, message_type, file_path, file_name) VALUES (?, ?, ?, 'text', NULL, NULL)
+                    ");
+                    $add_msg_stmt->execute([$user_id, $target_user_id, $invite_text]);
+                    
+                    // 成功后重定向
+                    header("Location: private_chat.php?user_id=" . $target_user_id . "&invite_success=1");
+                    exit();
+                } else {
+                    $invite_error = "用户已在该群中";
+                }
+            } else {
+                $invite_error = "没有邀请权限";
+            }
         }
-    } else {
-        $invite_error = "没有邀请权限";
+    } catch (Exception $e) {
+        $invite_error = "操作失败：" . $e->getMessage();
     }
+}
+
+// 检查URL参数中的成功标记
+if (isset($_GET['invite_success']) && $_GET['invite_success'] == 1) {
+    $invite_success = "已成功邀请加入群聊！";
 }
 
 // 处理发送消息
@@ -457,6 +488,18 @@ $total_messages = count($messages);
         </div>
     </header>
 
+    <!-- 成功/失败消息 -->
+    <?php if ($invite_success): ?>
+        <div style="padding: 12px 20px; background: #d4edda; color: #155724; text-align: center; border-bottom: 1px solid #c3e6cb;">
+            <?php echo $invite_success; ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($invite_error): ?>
+        <div style="padding: 12px 20px; background: #f8d7da; color: #721c24; text-align: center; border-bottom: 1px solid #f5c6cb;">
+            <?php echo $invite_error; ?>
+        </div>
+    <?php endif; ?>
+
     <div class="chat-container" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
         <!-- 聊天消息区域 -->
         <div class="chat-messages" id="messages" style="flex: 1; overflow-y: auto;">
@@ -495,7 +538,7 @@ $total_messages = count($messages);
                                 </a>
                             </div>
                         <?php else: ?>
-                            <?php echo htmlspecialchars($msg['message']); ?>
+                            <?php echo nl2br(htmlspecialchars($msg['message'])); ?>
                         <?php endif; ?>
                         <div class="message-time"><?php echo $msg['created_at']; ?></div>
                     </div>
