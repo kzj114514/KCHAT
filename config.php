@@ -5,22 +5,29 @@ require_once __DIR__ . '/security_init.php';
 // 引入语言系统
 require_once __DIR__ . '/i18n.php';
 
-// 在 session_start() 之前设置会话参数 - 设置很长的过期时间，让会话一直保留直到用户手动退出
-ini_set('session.gc_maxlifetime', 3650 * 24 * 60 * 60); // 10年
-session_set_cookie_params([
-    'lifetime' => 3650 * 24 * 60 * 60, // 10年
-    'httponly' => true,
-    'samesite' => 'Lax'
-]);
+// 加载环境配置
+if (file_exists(__DIR__ . '/env.php')) {
+    require_once __DIR__ . '/env.php';
+}
 
-// 现在启动会话
-session_start();
+// 设置会话过期时间（10年）
+ini_set('session.gc_maxlifetime', 3650 * 24 * 60 * 60);
+if (!defined('SESSION_STARTED')) {
+    session_set_cookie_params([
+        'lifetime' => 3650 * 24 * 60 * 60,
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on'
+    ]);
+    session_start();
+    define('SESSION_STARTED', true);
+}
 
-// 数据库配置
-define('DB_HOST', 'localhost');
-define('DB_USER', 'chat_cubestudio_');
-define('DB_PASS', 'JQmsf3Ae7re1PGT3');
-define('DB_NAME', 'chat_cubestudio_');
+// 数据库配置 - 优先使用环境配置
+define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+define('DB_USER', getenv('DB_USER') ?: 'chat_cubestudio_');
+define('DB_PASS', getenv('DB_PASS') ?: 'JQmsf3Ae7re1PGT3');
+define('DB_NAME', getenv('DB_NAME') ?: 'chat_cubestudio_');
 
 // 性能配置
 define('PERFORMANCE_LOGGING', true);
@@ -97,6 +104,7 @@ function getUserById($pdo, $cache, $user_id) {
 // 清除用户缓存
 function clearUserCache($cache, $user_id) {
     $cache->delete('user_' . $user_id);
+    $cache->delete('session_user_' . $user_id);
 }
 
 // 检查用户是否被封禁
@@ -105,6 +113,35 @@ function checkBanStatus($pdo, $user_id) {
     $stmt->execute([$user_id]);
     $user = $stmt->fetch();
     return $user && $user['is_banned'];
+}
+
+// 解析消息中的文件标记
+function parseMessageFile($message) {
+    $result = [
+        'message_type' => 'text',
+        'file_path' => null,
+        'file_name' => null,
+        'display_text' => $message
+    ];
+    
+    if (preg_match('/\[图片:(.+?)\]/', $message, $matches)) {
+        $result['message_type'] = 'image';
+        $result['file_path'] = $matches[1];
+        $result['file_name'] = basename($matches[1]);
+        $result['display_text'] = '[图片]';
+    } elseif (preg_match('/\[视频:(.+?)\]/', $message, $matches)) {
+        $result['message_type'] = 'video';
+        $result['file_path'] = $matches[1];
+        $result['file_name'] = basename($matches[1]);
+        $result['display_text'] = '[视频]';
+    } elseif (preg_match('/\[文件:(.+?):(.+?)\]/', $message, $matches)) {
+        $result['message_type'] = 'file';
+        $result['file_name'] = $matches[1];
+        $result['file_path'] = $matches[2];
+        $result['display_text'] = '[文件: ' . $matches[1] . ']';
+    }
+    
+    return $result;
 }
 
 // 文件上传函数
@@ -119,8 +156,19 @@ function handleFileUpload($file, $type) {
         return ['success' => false, 'error' => '文件上传错误: ' . $file_error];
     }
     
+    // 检查是否是上传的文件
+    if (!is_uploaded_file($file_tmp)) {
+        return ['success' => false, 'error' => '非法的文件上传'];
+    }
+    
     // 获取文件扩展名
     $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+    
+    // MIME类型映射
+    $mime_map = [
+        'image' => ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+        'video' => ['video/mp4', 'video/webm', 'video/avi', 'video/quicktime', 'video/x-matroska'],
+    ];
     
     // 根据文件类型检查
     switch ($type) {
@@ -130,6 +178,11 @@ function handleFileUpload($file, $type) {
             }
             if ($file_size > MAX_IMAGE_SIZE) {
                 return ['success' => false, 'error' => '图片大小不能超过5MB'];
+            }
+            // 验证图片内容
+            $image_info = getimagesize($file_tmp);
+            if ($image_info === false) {
+                return ['success' => false, 'error' => '无效的图片文件'];
             }
             $upload_dir = UPLOAD_PATH . 'images/';
             break;
@@ -148,6 +201,11 @@ function handleFileUpload($file, $type) {
             if ($file_size > MAX_FILE_SIZE) {
                 return ['success' => false, 'error' => '文件大小不能超过10MB'];
             }
+            // 禁止上传危险文件类型
+            $dangerous_ext = ['php', 'php5', 'php7', 'phtml', 'html', 'htm', 'js', 'exe', 'sh', 'bash', 'sql'];
+            if (in_array($file_ext, $dangerous_ext)) {
+                return ['success' => false, 'error' => '不支持的文件类型'];
+            }
             $upload_dir = UPLOAD_PATH . 'files/';
             break;
             
@@ -158,6 +216,11 @@ function handleFileUpload($file, $type) {
             if ($file_size > MAX_IMAGE_SIZE) {
                 return ['success' => false, 'error' => '头像大小不能超过5MB'];
             }
+            // 验证图片内容
+            $image_info = getimagesize($file_tmp);
+            if ($image_info === false) {
+                return ['success' => false, 'error' => '无效的图片文件'];
+            }
             $upload_dir = UPLOAD_PATH . 'avatars/';
             break;
             
@@ -167,7 +230,9 @@ function handleFileUpload($file, $type) {
     
     // 创建上传目录
     if (!file_exists($upload_dir)) {
-        mkdir($upload_dir, 0777, true);
+        if (!mkdir($upload_dir, 0755, true)) {
+            return ['success' => false, 'error' => '创建上传目录失败'];
+        }
     }
     
     // 生成唯一文件名
@@ -176,6 +241,8 @@ function handleFileUpload($file, $type) {
     
     // 移动文件
     if (move_uploaded_file($file_tmp, $destination)) {
+        // 设置安全的文件权限
+        chmod($destination, 0644);
         return ['success' => true, 'file_path' => $destination, 'file_name' => $file_name];
     } else {
         return ['success' => false, 'error' => '文件保存失败'];
@@ -184,38 +251,55 @@ function handleFileUpload($file, $type) {
 
 // 创建上传目录
 if (!file_exists(UPLOAD_PATH)) {
-    mkdir(UPLOAD_PATH, 0777, true);
-    mkdir(UPLOAD_PATH . 'images/', 0777, true);
-    mkdir(UPLOAD_PATH . 'videos/', 0777, true);
-    mkdir(UPLOAD_PATH . 'files/', 0777, true);
-    mkdir(UPLOAD_PATH . 'avatars/', 0777, true);
+    mkdir(UPLOAD_PATH, 0755, true);
+    mkdir(UPLOAD_PATH . 'images/', 0755, true);
+    mkdir(UPLOAD_PATH . 'videos/', 0755, true);
+    mkdir(UPLOAD_PATH . 'files/', 0755, true);
+    mkdir(UPLOAD_PATH . 'avatars/', 0755, true);
+    
+    // 创建index.html防止目录列表
+    $dirs = [UPLOAD_PATH, UPLOAD_PATH . 'images/', UPLOAD_PATH . 'videos/', UPLOAD_PATH . 'files/', UPLOAD_PATH . 'avatars/'];
+    foreach ($dirs as $dir) {
+        file_put_contents($dir . 'index.html', '');
+    }
 }
 
 // 检查用户登录状态
 $is_logged_in = isset($_SESSION['user_id']);
 if ($is_logged_in) {
-    // 更新会话中的用户信息
-    $stmt = $pdo->prepare("SELECT username, display_name, avatar, is_admin, is_banned FROM chat_users WHERE id = ?");
-    $stmt->execute([$_SESSION['user_id']]);
-    $user = $stmt->fetch();
+    // 使用缓存的用户信息，只在缓存过期或不存在时查询数据库
+    $user_cache_key = 'session_user_' . $_SESSION['user_id'];
+    $cached_user = $cache->get($user_cache_key);
     
-    if ($user) {
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['display_name'] = $user['display_name'];
-        $_SESSION['avatar'] = $user['avatar'];
-        $_SESSION['is_admin'] = $user['is_admin'];
+    if ($cached_user === null) {
+        $stmt = $pdo->prepare("SELECT username, display_name, avatar, is_admin, is_banned FROM chat_users WHERE id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch();
         
-        // 检查用户是否被封禁
-        if ($user['is_banned']) {
+        if ($user) {
+            $_SESSION['username'] = $user['username'];
+            $_SESSION['display_name'] = $user['display_name'];
+            $_SESSION['avatar'] = $user['avatar'];
+            $_SESSION['is_admin'] = $user['is_admin'];
+            
+            if ($user['is_banned']) {
+                session_destroy();
+                header("Location: login.php?error=账号已被封禁");
+                exit();
+            }
+            
+            $cache->set($user_cache_key, $user, CACHE_TTL_USER);
+        } else {
+            session_destroy();
+            header("Location: login.php");
+            exit();
+        }
+    } else {
+        if ($cached_user['is_banned']) {
             session_destroy();
             header("Location: login.php?error=账号已被封禁");
             exit();
         }
-    } else {
-        // 用户不存在，清除会话
-        session_destroy();
-        header("Location: login.php");
-        exit();
     }
 }
 ?>

@@ -72,15 +72,38 @@ function clean_input($data) {
     return $data;
 }
 
-// 速率限制（简单实现）
+// 速率限制（使用APCu或文件缓存作为备选）
 function rate_limit($action, $max_attempts = 5, $time_window = 60) {
     $key = 'rate_limit_' . $action . '_' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-    $attempts = apcu_fetch($key);
-    if ($attempts === false) {
-        $attempts = 0;
+    
+    if (function_exists('apcu_fetch') && function_exists('apcu_store')) {
+        $attempts = apcu_fetch($key);
+        if ($attempts === false) {
+            $attempts = 0;
+        }
+        $attempts++;
+        apcu_store($key, $attempts, $time_window);
+        return $attempts <= $max_attempts;
     }
+    
+    $cacheFile = __DIR__ . '/cache/' . md5($key) . '.rl';
+    $current = time();
+    $attempts = 0;
+    
+    if (file_exists($cacheFile)) {
+        $data = @json_decode(file_get_contents($cacheFile), true);
+        if ($data && isset($data['expires']) && $data['expires'] > $current) {
+            $attempts = (int)($data['count'] ?? 0);
+        }
+    }
+    
     $attempts++;
-    apcu_store($key, $attempts, $time_window);
+    $data = [
+        'count' => $attempts,
+        'expires' => $current + $time_window
+    ];
+    @file_put_contents($cacheFile, json_encode($data), LOCK_EX);
+    
     return $attempts <= $max_attempts;
 }
 

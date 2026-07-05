@@ -9,30 +9,37 @@ if (!$is_logged_in) {
 
 $user_id = $_SESSION['user_id'];
 
-// 获取所有好友
+// 获取好友列表及其最新消息（优化：使用LEFT JOIN和GROUP BY替代子查询）
+$perfLogger->startQuery('get_friends_with_last_message');
 $stmt = $pdo->prepare("
     SELECT 
         u.id, 
         u.username, 
         u.display_name, 
         u.avatar,
-        (SELECT pm.message FROM private_messages pm 
-         WHERE ((pm.from_user_id = u.id AND pm.to_user_id = ?) OR (pm.from_user_id = ? AND pm.to_user_id = u.id))
-         AND pm.is_deleted = FALSE
-         ORDER BY pm.created_at DESC LIMIT 1) as last_message,
-        (SELECT pm.created_at FROM private_messages pm 
-         WHERE ((pm.from_user_id = u.id AND pm.to_user_id = ?) OR (pm.from_user_id = ? AND pm.to_user_id = u.id))
-         AND pm.is_deleted = FALSE
-         ORDER BY pm.created_at DESC LIMIT 1) as last_message_time,
-        (SELECT COUNT(*) FROM private_messages pm 
-         WHERE pm.from_user_id = u.id AND pm.to_user_id = ? AND pm.is_deleted = FALSE AND pm.is_read = FALSE) as unread_count
+        pm_last.message as last_message,
+        pm_last.created_at as last_message_time,
+        COUNT(pm_unread.id) as unread_count
     FROM friend_relations fr
     JOIN chat_users u ON (fr.user_id1 = u.id OR fr.user_id2 = u.id)
+    LEFT JOIN private_messages pm_last ON pm_last.id = (
+        SELECT pm.id FROM private_messages pm
+        WHERE ((pm.from_user_id = u.id AND pm.to_user_id = ?) OR (pm.from_user_id = ? AND pm.to_user_id = u.id))
+        AND pm.is_deleted = FALSE
+        ORDER BY pm.created_at DESC LIMIT 1
+    )
+    LEFT JOIN private_messages pm_unread 
+        ON pm_unread.from_user_id = u.id 
+        AND pm_unread.to_user_id = ? 
+        AND pm_unread.is_deleted = FALSE 
+        AND pm_unread.is_read = FALSE
     WHERE (fr.user_id1 = ? OR fr.user_id2 = ?) AND u.id != ?
-    ORDER BY last_message_time DESC
+    GROUP BY u.id
+    ORDER BY pm_last.created_at DESC
 ");
-$stmt->execute([$user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id]);
+$stmt->execute([$user_id, $user_id, $user_id, $user_id, $user_id, $user_id]);
 $friends = $stmt->fetchAll();
+$perfLogger->endQuery('get_friends_with_last_message');
 
 // 把总群也加在会话列表里（可选）
 $has_total_group = true;
@@ -51,20 +58,30 @@ $stmt->execute();
 $total_group_last = $stmt->fetch();
 
 // 获取用户所在的群聊列表（排除已解散的群聊）
+$perfLogger->startQuery('get_user_groups');
 $stmt = $pdo->prepare("
     SELECT 
         g.id, g.name, g.avatar, gm.role,
-        (SELECT COUNT(*) FROM group_messages gm WHERE gm.group_id = g.id AND gm.is_deleted = FALSE) as message_count,
-        (SELECT gm.message FROM group_messages gm WHERE gm.group_id = g.id AND gm.is_deleted = FALSE ORDER BY gm.created_at DESC LIMIT 1) as last_message,
-        (SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id AND gm.is_deleted = FALSE ORDER BY gm.created_at DESC LIMIT 1) as last_message_time,
-        (SELECT u.display_name FROM group_messages gm JOIN chat_users u ON gm.user_id = u.id WHERE gm.group_id = g.id AND gm.is_deleted = FALSE ORDER BY gm.created_at DESC LIMIT 1) as last_sender
+        gm_last.message as last_message,
+        gm_last.created_at as last_message_time,
+        u_last.display_name as last_sender,
+        COUNT(gm_msg.id) as message_count
     FROM chat_groups g
     JOIN group_members gm ON g.id = gm.group_id
+    LEFT JOIN group_messages gm_last ON gm_last.id = (
+        SELECT id FROM group_messages 
+        WHERE group_id = g.id AND is_deleted = FALSE 
+        ORDER BY created_at DESC LIMIT 1
+    )
+    LEFT JOIN chat_users u_last ON gm_last.user_id = u_last.id
+    LEFT JOIN group_messages gm_msg ON gm_msg.group_id = g.id AND gm_msg.is_deleted = FALSE
     WHERE gm.user_id = ? AND g.is_disbanded = FALSE
-    ORDER BY last_message_time DESC
+    GROUP BY g.id
+    ORDER BY gm_last.created_at DESC
 ");
 $stmt->execute([$user_id]);
 $my_groups = $stmt->fetchAll();
+$perfLogger->endQuery('get_user_groups');
 ?>
 <!DOCTYPE html>
 <html lang="zh-CN">

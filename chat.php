@@ -108,7 +108,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['display_name'])) {
 
 
 
-// 获取所有消息（按时间顺序显示）
+// 获取最新消息（分页加载，默认只加载最新50条）
+$per_page = 50;
+$page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+
+$perfLogger->startQuery('get_message_count');
+$stmt = $pdo->prepare("SELECT COUNT(*) as total FROM chat_messages WHERE is_deleted = FALSE");
+$stmt->execute();
+$total_messages = $stmt->fetch()['total'];
+$perfLogger->endQuery('get_message_count');
+
+$total_pages = ceil($total_messages / $per_page);
+$offset = max(0, ($page - 1) * $per_page);
+
 $perfLogger->startQuery('get_messages');
 $stmt = $pdo->prepare("
     SELECT m.id, m.message, m.message_type, m.file_path, m.file_name, m.created_at, m.user_id,
@@ -117,16 +129,18 @@ $stmt = $pdo->prepare("
     JOIN chat_users u ON m.user_id = u.id 
     WHERE m.is_deleted = FALSE 
     ORDER BY m.created_at ASC
+    LIMIT ? OFFSET ?
 ");
+$stmt->bindValue(1, $per_page, PDO::PARAM_INT);
+$stmt->bindValue(2, $offset, PDO::PARAM_INT);
 $stmt->execute();
 $messages = $stmt->fetchAll();
 $perfLogger->endQuery('get_messages');
 
-$total_messages = count($messages);
-
 $perfLogger->log('chat_page_loaded', [
     'message_count' => count($messages),
-    'total_messages' => $total_messages
+    'total_messages' => $total_messages,
+    'page' => $page
 ]);
 ?>
 
